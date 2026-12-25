@@ -596,7 +596,7 @@ unsafe extern "system" fn read_directory(
     length: u32,
     transferred: *mut u32,
 ) -> NTSTATUS {
-    let api = match api() {
+    let api = match crate::ffi::winfsp_api() {
         Ok(a) => a,
         Err(_) => return STATUS_NOT_IMPLEMENTED,
     };
@@ -674,11 +674,7 @@ fn normalize_nonempty(name: PWSTR) -> Option<String> {
     }
 }
 
-static API: OnceLock<Result<WinFsp, String>> = OnceLock::new();
 
-fn api() -> Result<&'static WinFsp, String> {
-    API.get_or_init(WinFsp::load).as_ref().map_err(|e| e.clone())
-}
 
 fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(Some(0)).collect()
@@ -732,7 +728,7 @@ unsafe impl Send for HelloMount {}
 
 impl HelloMount {
     pub fn start(mount_point: &str) -> Result<Self, String> {
-        let api = api()?;
+        let api = crate::ffi::winfsp_api()?;
         let mut params = FSP_FSCTL_VOLUME_PARAMS {
             Version: std::mem::size_of::<FSP_FSCTL_VOLUME_PARAMS>() as u16,
             SectorSize: 4096,

@@ -7,3 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+layerfs-vfs = { path = "../layerfs-vfs" }
+layerfs-overlay = { path = "../layerfs-overlay" }
+layerfs-store-service = { path = "../layerfs-store-service" }
+layerfs-history = { path = "../../../core/crates/layerfs-history" }
+layerfs-content = { path = "../../../core/crates/layerfs-content" }
+layerfs-persistence = { path = "../layerfs-persistence" }
+layerfs-telemetry = { path = "../../../core/crates/layerfs-telemetry" }

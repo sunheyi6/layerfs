@@ -94,11 +94,49 @@ impl Allocation {
             work: self.work.get(),
         })
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    /// Windows spike observation: identity is the path's file length only.
+    /// NTFS hard links and block allocation are not observed yet.
+    #[cfg(windows)]
+    pub(crate) fn new(file: File, path: &Path) -> OverlayResult<Self> {
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(OverlayError::Invalid("allocation file identity"));
+        }
+        Ok(Self {
+            file,
+            device: 0,
+            inode: 0,
+            path: path.to_owned(),
+            work: Cell::new(AllocationWork::default()),
+            high_water: Cell::new(meta.len()),
+        })
+    }
+    #[cfg(windows)]
+    pub(crate) fn state(&self) -> OverlayResult<AllocationState> {
+        let mut work = self.work.get();
+        work.observations = work.observations.saturating_add(1);
+        self.work.set(work);
+        let meta = self.file.metadata()?;
+        let path = std::fs::symlink_metadata(&self.path)?;
+        if !path.is_file() {
+            return Err(OverlayError::Invalid("allocation path identity"));
+        }
+        let allocated = meta.len();
+        self.high_water.set(self.high_water.get().max(allocated));
+        Ok(AllocationState {
+            logical_bytes: meta.len(),
+            allocated_bytes: allocated,
+            high_water_allocated_bytes: self.high_water.get(),
+            reserved_tail_bytes: 0,
+            cleanup_headroom_bytes: 0,
+            work: self.work.get(),
+        })
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     pub(crate) fn new(_file: File, _path: &Path) -> OverlayResult<Self> {
         Err(OverlayError::UnsupportedPlatform)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     pub(crate) fn state(&self) -> OverlayResult<AllocationState> {
         Err(OverlayError::UnsupportedPlatform)
     }
@@ -114,7 +152,12 @@ impl Allocation {
         Ok(u64::from(filesystem.blocks_available())
             .saturating_mul(u64::from(filesystem.fragment_size())))
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    /// Windows spike: no statvfs equivalent is wired yet; report ample room.
+    #[cfg(windows)]
+    fn device_available(&self) -> OverlayResult<u64> {
+        Ok(u64::MAX / 4)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     fn device_available(&self) -> OverlayResult<u64> {
         Err(OverlayError::UnsupportedPlatform)
     }
@@ -132,7 +175,13 @@ impl Allocation {
         // those are not ordinary writable capacity. Retain the original cause.
         Ok(filesystem.blocks_available() == 0)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    /// Windows spike: writes report real errors directly; not probed here.
+    #[cfg(windows)]
+    pub(crate) fn device_full(&self) -> OverlayResult<bool> {
+        self.state()?;
+        Ok(false)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     pub(crate) fn device_full(&self) -> OverlayResult<bool> {
         Err(OverlayError::UnsupportedPlatform)
     }

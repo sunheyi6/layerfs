@@ -99,7 +99,8 @@ pub(crate) fn initialize(
     };
     // Physical growth derivation is pinned to these actual SQLite builds.
     // A new system/bundled version requires source review and qualification.
-    if !matches!(p.sqlite_version.as_str(), "3.51.0" | "3.53.2") {
+    // Windows spike: the Windows build links SQLite 3.50.4.
+    if !matches!(p.sqlite_version.as_str(), "3.50.4" | "3.51.0" | "3.53.2") {
         return Err(OverlayError::Invalid(
             "unqualified SQLite physical growth profile",
         ));

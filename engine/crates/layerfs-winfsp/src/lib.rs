@@ -8,3 +8,6 @@
 
 pub mod ffi;
 pub mod hello;
+pub mod ports;
+pub mod spike;
+pub mod workspace_fs;

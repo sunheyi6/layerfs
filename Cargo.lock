@@ -1021,6 +1021,15 @@ dependencies = [
 [[package]]
 name = "layerfs-winfsp"
 version = "2.0.0"
+dependencies = [
+ "layerfs-content",
+ "layerfs-history",
+ "layerfs-overlay",
+ "layerfs-persistence",
+ "layerfs-store-service",
+ "layerfs-telemetry",
+ "layerfs-vfs",
+]
 
 [[package]]
 name = "layerfs-workspace"

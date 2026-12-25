@@ -35,6 +35,10 @@ pub const STATUS_END_OF_FILE: NTSTATUS = 0xC000_0011u32 as i32;
 pub const STATUS_DISK_FULL: NTSTATUS = 0xC000_007Fu32 as i32;
 pub const STATUS_BUFFER_TOO_SMALL: NTSTATUS = 0xC000_0023u32 as i32;
 pub const STATUS_NOT_SUPPORTED: NTSTATUS = 0xC000_00BBu32 as i32;
+pub const STATUS_UNSUCCESSFUL: NTSTATUS = 0xC000_0001u32 as i32;
+pub const STATUS_RETRY: NTSTATUS = 0xC000_022Du32 as i32;
+pub const STATUS_TOO_MANY_LINKS: NTSTATUS = 0xC000_0264u32 as i32;
+pub const STATUS_NO_MORE_FILES: NTSTATUS = 0x8000_0006u32 as i32;
 
 pub const FILE_ATTRIBUTE_READONLY: u32 = 0x0000_0001;
 pub const FILE_ATTRIBUTE_HIDDEN: u32 = 0x0000_0002;
@@ -43,6 +47,11 @@ pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0000_0010;
 pub const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x0000_0020;
 pub const FILE_ATTRIBUTE_NORMAL: u32 = 0x0000_0080;
 
+pub const FILE_WRITE_DATA: u32 = 0x0000_0002;
+pub const FILE_APPEND_DATA: u32 = 0x0000_0004;
+pub const DELETE: u32 = 0x0001_0000;
+pub const GENERIC_WRITE: u32 = 0x4000_0000;
+pub const GENERIC_READ: u32 = 0x8000_0000;
 pub const FILE_DIRECTORY_FILE: u32 = 0x0000_0001;
 pub const FILE_NON_DIRECTORY_FILE: u32 = 0x0000_0040;
 
@@ -393,4 +402,12 @@ impl WinFsp {
             })
         }
     }
+}
+
+
+static API: std::sync::OnceLock<Result<WinFsp, String>> = std::sync::OnceLock::new();
+
+/// The process-wide WinFsp dynamic library handle.
+pub fn winfsp_api() -> Result<&'static WinFsp, String> {
+    API.get_or_init(WinFsp::load).as_ref().map_err(|e| e.clone())
 }

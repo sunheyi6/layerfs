@@ -51,6 +51,7 @@ fn busy(error: &CommitError) -> bool {
 
 /// A fresh Commit attempt (#776 R1): 16 bytes from the kernel's random
 /// source. A failed read fails the Commit before anything is published.
+#[cfg(unix)]
 fn fresh_attempt() -> Result<CommitAttempt, CommitError> {
     use std::io::Read;
     let mut bytes = [0; 16];
@@ -58,6 +59,37 @@ fn fresh_attempt() -> Result<CommitAttempt, CommitError> {
         .and_then(|mut source| source.read_exact(&mut bytes))
         .map_err(|_| CommitError::Context("Commit attempt: /dev/urandom read failed"))?;
     Ok(CommitAttempt::from_bytes(bytes))
+}
+
+/// Windows spike: no `/dev/urandom`; derive a fresh attempt id from time,
+/// process id, a process counter and blake3 (replaced by a real RNG later).
+#[cfg(windows)]
+fn fresh_attempt() -> Result<CommitAttempt, CommitError> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let stack = (&seq as *const u64 as usize) as u64;
+    let mut state = (nanos as u64)
+        ^ ((nanos >> 64) as u64).rotate_left(17)
+        ^ (u64::from(pid) << 32)
+        ^ seq.rotate_left(7)
+        ^ stack.rotate_left(29);
+    let mut out = [0u8; 16];
+    for chunk in out.chunks_mut(8) {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        chunk.copy_from_slice(&z.to_le_bytes());
+    }
+    Ok(CommitAttempt::from_bytes(out))
 }
 
 /// `HeadMoved` for a Branch whose head is not the `expected` one.
