@@ -84,10 +84,10 @@ impl PackSpills for PackSpillFolder {
         // budget is given back before its file's blocks are, is counted as
         // unused budget (the second read).
         let held = spilled_bytes();
-        let disk =
-            nix::sys::statvfs::statvfs(&*self.directory).map_err(|error| unavailable(&error))?;
+        let available = crate::storage::space::available_bytes(&self.directory)
+            .ok_or_else(|| unavailable(&"cannot read free space"))?;
         let held = held.min(spilled_bytes());
-        let free = u128::from(disk.blocks_available()) * u128::from(disk.fragment_size());
+        let free = u128::from(available);
         if free < room(held, self.process_bytes) {
             return Ok(None);
         }

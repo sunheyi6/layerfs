@@ -251,11 +251,10 @@ impl Server {
         &self,
         serials: impl IntoIterator<Item = u64>,
     ) -> Vec<(u64, std::path::PathBuf)> {
-        use std::os::unix::ffi::OsStrExt;
         (self.shared.kernel.refresh(serials).into_iter())
             .map(|(serial, names)| {
                 let path = (names.iter())
-                    .map(|name| std::ffi::OsStr::from_bytes(name))
+                    .map(|name| crate::pread::path_from_bytes(name))
                     .collect();
                 (serial, path)
             })

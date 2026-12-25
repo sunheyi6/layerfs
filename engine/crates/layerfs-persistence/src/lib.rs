@@ -1,6 +1,7 @@
 //! The global Store: embedded SQLite (the Normal profile; Durable is
 //! disabled by the owner) or PostgreSQL (#506).
 #![deny(unsafe_code)]
+#![cfg_attr(windows, allow(unsafe_code))]
 #![deny(missing_docs)]
 pub(crate) mod acquisition;
 mod backend;

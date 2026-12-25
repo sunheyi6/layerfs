@@ -7,3 +7,4 @@ pub(crate) mod metadata;
 pub(crate) mod objects;
 pub(crate) mod pack_spill;
 pub(crate) mod publication;
+pub(crate) mod space;

@@ -35,7 +35,6 @@ use std::{
     collections::BTreeSet,
     fs::{self, File, OpenOptions},
     io,
-    os::unix::fs::FileExt,
     path::Path,
 };
 
@@ -43,7 +42,7 @@ use std::{
 /// signal interrupted is asked again, since no bytes of it moved.
 fn read_window(file: &File, buf: &mut [u8], offset: u64) -> Result<usize, Status> {
     loop {
-        match file.read_at(buf, offset) {
+        match crate::pread::read_at(file, buf, offset) {
             Ok(read) => return Ok(read),
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) => return Err(io_status(&e)),

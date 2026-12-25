@@ -17,9 +17,9 @@ pub const STORE_HEADROOM_BYTES: u64 = 64 * 1024 * 1024;
 /// twice: the WAL holds them until a checkpoint copies them into the file.
 /// A Store file whose filesystem cannot be observed is an integrity failure.
 pub(crate) fn admit(path: &Path, bytes: u64) -> Result<(), BackendError> {
-    let filesystem = nix::sys::statvfs::statvfs(path).map_err(|_| BackendError::Integrity)?;
-    let available =
-        u128::from(filesystem.blocks_available()) * u128::from(filesystem.fragment_size());
+    let available = u128::from(
+        crate::storage::space::available_bytes(path).ok_or(BackendError::Integrity)?,
+    );
     let needed = u128::from(bytes) * 2 + u128::from(STORE_HEADROOM_BYTES);
     if available < needed {
         return Err(BackendError::Capacity);

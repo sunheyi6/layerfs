@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 pub mod apple_double;
+mod pread;
 pub mod kernel;
 pub(crate) mod procedures;
 pub mod protocol;

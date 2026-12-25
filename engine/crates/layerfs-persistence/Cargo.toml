@@ -28,6 +28,9 @@ tokio-postgres = "=0.7.18"
 [dev-dependencies]
 blake3 = { version = "=1.8.5", default-features = false }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Storage_FileSystem"] }
+
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 nix = { version = "=0.31.3", default-features = false, features = ["fs"] }
 

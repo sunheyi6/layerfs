@@ -892,6 +892,7 @@ dependencies = [
  "sha2 0.11.0",
  "tokio",
  "tokio-postgres",
+ "windows-sys",
 ]
 
 [[package]]

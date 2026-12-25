@@ -17,7 +17,6 @@ use layerfs_content::filesystem::tree::attribute::PortableMetadata;
 use std::{
     fs::{self, File, OpenOptions},
     io,
-    os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -54,26 +53,31 @@ pub(crate) fn create_spilled(
     bytes: &[u8],
     len: u64,
 ) -> Result<PathBuf, Status> {
-    let made = fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir);
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    let made = builder.create(dir);
     made.map_err(|e| io_status(&e))?;
     for _ in 0..SPILL_TEMP_TRIES {
         let name = SPILL_TEMP.fetch_add(1, Ordering::Relaxed);
         let path = dir.join(format!("{serial}.{name}.tmp"));
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
+        let mut options = OpenOptions::new();
+        options.read(true).write(true).create_new(true);
+        #[cfg(unix)]
         {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = match options.open(&path) {
             Ok(file) => file,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(io_status(&e)),
         };
-        let written = (file.write_all_at(bytes, 0)).and_then(|()| file.set_len(len));
+        let written = crate::pread::write_all_at(&file, bytes, 0).and_then(|()| file.set_len(len));
         drop(file);
         return match written {
             Ok(()) => Ok(path),
@@ -137,7 +141,7 @@ impl Edit<'_> {
     pub(crate) fn disk(&self, file: &File) -> Result<(), Status> {
         match self {
             Edit::Write { offset, data } => {
-                (file.write_all_at(data, *offset as u64)).map_err(|e| io_status(&e))
+                crate::pread::write_all_at(file, data, *offset as u64).map_err(|e| io_status(&e))
             }
             Edit::Size(size) => (file.set_len(*size as u64)).map_err(|e| io_status(&e)),
         }

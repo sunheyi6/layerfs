@@ -57,8 +57,18 @@ ORDER BY b.branch_id";
 #[cfg(unix)]
 pub(crate) fn immutable_uri(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
+    encode_immutable_uri(path.as_os_str().as_bytes())
+}
+
+/// The read-only URI of one database file, from its platform bytes.
+#[cfg(not(unix))]
+pub(crate) fn immutable_uri(path: &Path) -> String {
+    encode_immutable_uri(path.as_os_str().to_string_lossy().as_bytes())
+}
+
+fn encode_immutable_uri(bytes: &[u8]) -> String {
     let mut uri = String::from("file:");
-    for byte in path.as_os_str().as_bytes() {
+    for byte in bytes {
         match byte {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
                 uri.push(char::from(*byte));

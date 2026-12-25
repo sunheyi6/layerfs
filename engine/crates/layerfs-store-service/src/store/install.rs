@@ -156,11 +156,15 @@ pub enum Made {
 /// `mkdir` that fails — `AlreadyExists`, when another caller made the
 /// directory first, included — claims nothing.
 pub fn make_private_directory(directory: &Path) -> io::Result<Made> {
+    #[cfg(unix)]
     use std::os::unix::fs::DirBuilderExt;
     if directory.exists() {
         return Ok(Made::AlreadyThere);
     }
-    fs::DirBuilder::new().mode(0o700).create(directory)?;
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.create(directory)?;
     Ok(Made::ThisCall)
 }
 
@@ -255,8 +259,14 @@ pub fn install_local(
 fn installer_user() -> Result<(), String> {
     Ok(())
 }
+/// Windows has no root daemon: the Store installer and the daemon run as the
+/// same signed-in user.
+#[cfg(target_os = "windows")]
+fn installer_user() -> Result<(), String> {
+    Ok(())
+}
 /// Refuses an installer that is not the daemons' user.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn installer_user() -> Result<(), String> {
     use std::os::unix::fs::MetadataExt;
     // the owner of /proc/self is this process's effective user
