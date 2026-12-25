@@ -1,0 +1,9 @@
+[package]
+name = "layerfs-winfsp"
+description = "WinFsp native mount route over the layerfs-vfs ports (Windows native spike)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
